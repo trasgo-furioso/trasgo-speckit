@@ -307,3 +307,148 @@ project-root/
   - `ClassName` - [what it does]
 
 </structural-decomposition>
+
+---
+
+<quickstart-guide>
+<instruction>
+Generate quickstart.md as the executable validation guide AND the source of truth for task generation. This is NOT a thin prerequisites-and-run document — it defines the BDD scenarios, seed data, test architecture, and file map that the tasks command consumes directly.
+
+**IMPORTANT**: IF `docs/testing-patterns.md` exists in the project root, read it FIRST. Apply its framework conventions, directory structure, helper patterns, and step definition style to all sections below. IF it does not exist, use stack-agnostic conceptual placeholders (e.g., `test/acceptance/{feature}.feature` instead of framework-specific paths).
+
+The quickstart MUST contain ALL of the following sections:
+
+### 1. Dev/test seed
+
+Generate a markdown table mapping entities to test fixtures. Extract entities from data-model.md (if available) and journey preconditions from spec.md.
+
+| Entity | Seed | Notes |
+|--------|------|-------|
+| [Entity name] | [Test value or fixture] | [Why needed] |
+
+<example type="good">
+| Entity | Seed | Notes |
+|--------|------|-------|
+| Site setting | `feature_enabled: true` | Plugin feature flag |
+| Category | "Projects" | Topics here are treated as projects |
+| User | `admin` (admin role) | Manager — can promote, archive |
+| User | `alice` (regular) | Regular member |
+</example>
+
+### 2. Task Generation Pattern
+
+Define the canonical 3-layer test architecture. This section tells the tasks command HOW to structure phases.
+
+For each journey group (Gherkin Feature), tasks follow this order:
+
+1. **Acceptance Tests** (Red) — Copy the Gherkin feature from BDD Scenarios below into a `.feature` file. Write step definitions that connect each Gherkin step to executable code (HTTP calls, service calls, assertions).
+
+2. **Integration Tests** (Red) — For each journey (J1, J2...) covered by this feature, read the journey statement from spec.md. Convert Given/When/Then to arrange/act/assert. Test through the service layer directly (no HTTP overhead).
+
+3. **Unit Tests** (Red) — Find capability tree features in plan.md whose Supports field includes this phase's journeys. For each: write model/lib specs from inputs, outputs, behavior, and validation rules.
+
+4. **Implementation** (Green) — Make all tests green, ordered by dependency: data layer → business logic → interface layer → wiring.
+
+5. **Checkpoint** — Run all specs for this feature. All green → feature complete.
+
+<example type="good">
+For J1 — Member proposes a project:
+
+**Supporting capability** from plan.md:
+> Feature: Project Creation (Supports: J1, J4)
+> - Inputs: Title, body, user
+> - Outputs: Record with status "proposed", auto-created review
+> - Behavior: On creation, set status, create review record
+
+**Acceptance**: Copy Gherkin feature → write step definitions (HTTP calls + assertions)
+**Integration**: `test/integration/j1_project_proposal_test` — arrange seed, act via service, assert state
+**Unit**: `test/models/project_test` — validations, associations, enums
+**Implementation**: Migration → model → service → controller → wiring
+</example>
+
+### 3. BDD Scenarios
+
+For each journey group, generate a Gherkin Feature block. These are the executable acceptance test specifications.
+
+Rules:
+- Group related journeys into Features (e.g., J1+J2+J4 if they share a workflow)
+- Each Feature has a Background (seed data loading) and one Scenario per journey
+- Given/When/Then steps are derived from journey contracts in plan.md
+- Steps must be specific enough for an agent to write step definitions
+- Use domain language, not implementation language
+
+<example type="good">
+### Feature: Project Proposal (J1, J2, J4)
+
+```gherkin
+Feature: Project proposal
+  As a community member
+  I want to propose a project
+  So that it enters a visible decision-making process
+
+  Background:
+    Given the seed data is loaded
+
+  Scenario: Creating a project auto-generates a review
+    Given alice is logged in
+    When alice creates a project "Build a garden" in the "Projects" category
+      with body "We need green space in the courtyard"
+    Then the project should have status "proposed"
+    And a review record should exist with status "open"
+
+  Scenario: Projects appear in the category with status badges
+    Given a project "Build a garden" with status "proposed"
+    And a project "Hire coach" with status "approved"
+    When bob views the "Projects" category
+    Then he should see both projects with their status labels
+```
+</example>
+
+<example type="bad">
+### Feature: Project stuff
+
+```gherkin
+Feature: Projects
+  Scenario: It works
+    Given the system is set up
+    When a user does something
+    Then it should work
+```
+(Problem: No specific steps, no domain language, no observable assertions. An agent can't write step definitions from this.)
+</example>
+
+### 4. Step Definition Conventions
+
+Document how Gherkin steps connect to executable code. IF docs/testing-patterns.md exists, apply its conventions here. IF absent, use conceptual placeholders.
+
+```
+# Conceptual step definition pattern (replace with framework-specific syntax)
+step "the seed data is loaded" → call seed helper function
+step ":user is logged in" → authenticate as user
+step ":user creates a [entity] :title" → create via API or service call, store reference
+step "the [entity] should have [field] :value" → reload entity, assert field equals value
+step "a [related entity] should exist with [field] :value" → find record, assert
+step "the request should be rejected with :code" → assert error response
+```
+
+### 5. Test File Map
+
+Generate a markdown table mapping test files to layers and journey coverage.
+
+| File | Layer | Covers |
+|------|-------|--------|
+| `test/acceptance/{feature_name}.feature` | Acceptance | J1, J2, J4 |
+| `test/integration/j1_{name}_test` | Integration | J1 |
+| `test/integration/j2_{name}_test` | Integration | J2 |
+| `test/models/{entity}_test` | Unit | J1, J4 |
+| `test/lib/{service}_test` | Unit | J1, J2 |
+
+Adjust paths based on docs/testing-patterns.md conventions if available.
+
+</instruction>
+
+## Quickstart Validation Guide
+
+[Generated by the plan command following the structure above]
+
+</quickstart-guide>
